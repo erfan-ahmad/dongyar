@@ -1,0 +1,117 @@
+{% extends "expenses/base.html" %}
+{% block title %}اعضا و خانوارها | دُنگ‌یار{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto">
+  <h2 class="text-xl font-extrabold text-slate-800 mb-6">مدیریت اعضا و خانوارها</h2>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div id="household-card" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+      <h3 class="font-bold text-slate-700 mb-4 text-base">خانوارهای گروه</h3>
+      <div class="flex gap-2 mb-4">
+        <input id="new-household-name" type="text" placeholder="نام خانوار (مثلاً خانواده رضایی)" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        <button onclick="createHousehold()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 rounded-xl text-sm">افزودن</button>
+      </div>
+      <ul id="households-list" class="divide-y divide-slate-100 text-sm"></ul>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+      <h3 class="font-bold text-slate-700 mb-4 text-base">افزودن عضو جدید</h3>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">نام عضو</label>
+          <input id="new-member-name" type="text" placeholder="مثلاً علی" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">تاریخ ورود به سفر (شمسی)</label>
+          <input id="new-member-date" data-jdp readonly type="text" placeholder="انتخاب تاریخ" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white cursor-pointer" />
+        </div>
+        <div id="member-household-wrapper" class="hidden">
+          <label class="block text-xs font-semibold text-slate-500 mb-1">انتخاب خانوار</label>
+          <select id="new-member-household" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"></select>
+        </div>
+        <button onclick="createMember()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm shadow-sm">
+          + ثبت عضو
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mt-6">
+    <h3 class="font-bold text-slate-700 mb-4 text-base">لیست اعضای فعلی و بازه‌های حضور</h3>
+    <div id="members-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const GROUP_ID = {{ group_id }};
+  let groupInfo = null;
+  let householdsCache = [];
+
+  async function initPage() {
+    document.getElementById('new-member-date').value = todayJalali();
+    groupInfo = await apiFetch(`/api/groups/${GROUP_ID}/`);
+    const isFamily = groupInfo.group_type === 'FAMILY';
+
+    document.getElementById('household-card').classList.toggle('hidden', !isFamily);
+    document.getElementById('member-household-wrapper').classList.toggle('hidden', !isFamily);
+    await refreshData();
+  }
+
+  async function refreshData() {
+    if (groupInfo.group_type === 'FAMILY') {
+      householdsCache = await apiFetch(`/api/households/?group=${GROUP_ID}`);
+      document.getElementById('households-list').innerHTML =
+        householdsCache.map(h => `<li class="py-2.5 font-medium text-slate-700">🏠 ${h.name}</li>`).join('') || '<li class="py-2 text-slate-400">هنوز خانواری ثبت نشده</li>';
+      document.getElementById('new-member-household').innerHTML =
+        householdsCache.map(h => `<option value="${h.id}">${h.name}</option>`).join('');
+    }
+
+    const members = await apiFetch(`/api/members/?group=${GROUP_ID}`);
+    document.getElementById('members-list').innerHTML = members.map(m => {
+      const hh = householdsCache.find(h => h.id === m.household);
+      const periodsStr = m.periods.map(p => `${toJalaliDisplay(p.start_date)} تا ${p.end_date ? toJalaliDisplay(p.end_date) : 'اکنون'}`).join(' | ');
+      return `<div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-slate-800 text-sm">${m.name}</span>
+          ${hh ? `<span class="text-[11px] bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-semibold">${hh.name}</span>` : ''}
+        </div>
+        <div class="text-xs text-slate-500 mt-1.5">بازه حضور: ${periodsStr}</div>
+      </div>`;
+    }).join('') || '<p class="text-slate-400 text-sm">هنوز عضوی ثبت نشده است.</p>';
+  }
+
+  async function createHousehold() {
+    try {
+      await apiFetch('/api/households/', {
+        method: 'POST',
+        body: JSON.stringify({ group: GROUP_ID, name: document.getElementById('new-household-name').value })
+      });
+      document.getElementById('new-household-name').value = '';
+      await refreshData();
+      showMsg('خانوار اضافه شد.');
+    } catch (e) { showMsg(e.message, true); }
+  }
+
+  async function createMember() {
+    try {
+      const payload = {
+        group: GROUP_ID,
+        name: document.getElementById('new-member-name').value,
+        initial_start_date: toGregorianAPI(document.getElementById('new-member-date').value),
+      };
+      if (groupInfo.group_type === 'FAMILY') {
+        payload.household = Number(document.getElementById('new-member-household').value);
+      }
+      await apiFetch('/api/members/', { method: 'POST', body: JSON.stringify(payload) });
+      document.getElementById('new-member-name').value = '';
+      await refreshData();
+      showMsg('عضو با موفقیت اضافه شد.');
+    } catch (e) { showMsg(e.message, true); }
+  }
+
+  initPage();
+</script>
+{% endblock %}

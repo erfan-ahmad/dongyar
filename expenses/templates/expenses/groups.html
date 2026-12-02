@@ -1,0 +1,109 @@
+{% extends "expenses/base.html" %}
+{% block title %}گروه‌ها | دُنگ‌یار{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+  <h2 class="text-xl font-extrabold text-slate-800 mb-6">مدیریت گروه‌ها</h2>
+
+  <!-- ساخت گروه جدید -->
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
+    <h3 class="font-bold text-slate-700 mb-4 text-base">ساخت گروه یا سفر جدید</h3>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">نام گروه / سفر</label>
+        <input id="new-group-name" type="text" placeholder="مثلاً سفر شمال ۱۴۰۵" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">نوع گروه</label>
+        <select id="new-group-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+          <option value="NORMAL">عادی (فرد محور)</option>
+          <option value="FAMILY">خانوادگی (خانوار محور)</option>
+        </select>
+      </div>
+      <div class="flex items-end">
+        <button onclick="createGroup()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm transition shadow-sm">
+          + ایجاد گروه
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- عضویت در گروه با کد دعوت -->
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
+    <h3 class="font-bold text-slate-700 mb-3 text-base">عضویت در سفر دوستان (با کد دعوت)</h3>
+    <div class="flex flex-col sm:flex-row gap-3">
+      <input id="join-code-input" type="text" placeholder="کد ۶ رقمی دعوت را وارد کنید (مثلاً A7K9P2)" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm uppercase focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+      <button onclick="joinGroupByCode()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow-sm transition">
+        ورود به سفر
+      </button>
+    </div>
+  </div>
+
+  <!-- لیست گروه‌های کاربر -->
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+    <h3 class="font-bold text-slate-700 mb-4 text-base">لیست گروه‌های شما</h3>
+    <div id="groups-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function copyInviteCode(e, code) {
+    e.preventDefault();
+    e.stopPropagation();
+    navigator.clipboard.writeText(code).then(() => {
+      showMsg(`کد دعوت ${code} کپی شد!`);
+    });
+  }
+
+  async function loadGroups() {
+    try {
+      const groups = await apiFetch('/api/groups/');
+      document.getElementById('groups-cards').innerHTML = groups.map(g => `
+        <a href="/g/${g.id}/dashboard/" class="block p-4 rounded-xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50/30 transition flex flex-col justify-between gap-3">
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="font-bold text-slate-800">${g.name}</p>
+              <span class="inline-block mt-1 text-[11px] px-2.5 py-0.5 rounded-full ${g.group_type === 'FAMILY' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}">
+                ${g.group_type === 'FAMILY' ? 'خانوادگی' : 'عادی'}
+              </span>
+            </div>
+            <span class="text-blue-600 text-xs font-bold">ورود ←</span>
+          </div>
+          ${g.invite_code ? `
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="text-slate-500">کد دعوت: <strong class="font-mono text-slate-700 tracking-wider">${g.invite_code}</strong></span>
+            <button type="button" onclick="copyInviteCode(event, '${g.invite_code}')" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded-md font-semibold">کپی</button>
+          </div>` : ''}
+        </a>
+      `).join('') || '<p class="text-slate-400 text-sm">هنوز گروهی نساخته‌اید یا عضو سفری نشده‌اید.</p>';
+    } catch (e) { showMsg(e.message, true); }
+  }
+
+  async function createGroup() {
+    try {
+      const g = await apiFetch('/api/groups/', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: document.getElementById('new-group-name').value,
+          group_type: document.getElementById('new-group-type').value,
+        })
+      });
+      window.location.href = `/g/${g.id}/dashboard/`;
+    } catch (e) { showMsg(e.message, true); }
+  }
+
+  async function joinGroupByCode() {
+    try {
+      const res = await apiFetch('/api/groups/join/', {
+        method: 'POST',
+        body: JSON.stringify({ invite_code: document.getElementById('join-code-input').value })
+      });
+      window.location.href = `/g/${res.id}/dashboard/`;
+    } catch (e) { showMsg(e.message, true); }
+  }
+
+  loadGroups();
+</script>
+{% endblock %}

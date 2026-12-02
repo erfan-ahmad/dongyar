@@ -1,0 +1,102 @@
+{% extends "expenses/base.html" %}
+{% block title %}داشبورد و گزارش مالی | دُنگ‌یار{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto">
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div>
+      <h2 class="text-xl font-extrabold text-slate-800" id="dash-group-title">گزارش مالی گروه</h2>
+      <p class="text-xs text-slate-500 mt-1" id="dash-group-subtitle"></p>
+    </div>
+    <button onclick="loadReport()" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition">
+      🔄 به‌روزرسانی گزارش
+    </button>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+      <p class="text-xs text-slate-500 font-semibold">مجموع کل هزینه‌ها</p>
+      <p class="text-2xl font-extrabold text-blue-600 mt-2"><span id="rep-total">0</span> <span class="text-xs font-normal text-slate-400">تومان</span></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+      <p class="text-xs text-slate-500 font-semibold">تعداد اعضای گروه</p>
+      <p class="text-2xl font-extrabold text-slate-800 mt-2"><span id="rep-members-count">0</span> <span class="text-xs font-normal text-slate-400">نفر</span></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+      <p class="text-xs text-slate-500 font-semibold">تراکنش‌های لازم برای تسویه</p>
+      <p class="text-2xl font-extrabold text-emerald-600 mt-2"><span id="rep-tx-count">0</span> <span class="text-xs font-normal text-slate-400">تراکنش</span></p>
+    </div>
+  </div>
+
+  <div class="bg-gradient-to-l from-blue-600 to-indigo-600 text-white rounded-2xl p-6 mb-6 shadow-md">
+    <h3 class="font-bold text-base mb-3">✨ پیشنهاد تسویه با حداقل تعداد تراکنش</h3>
+    <div id="rep-suggestions" class="space-y-2 text-sm"></div>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="p-5 border-b border-slate-100">
+      <h3 class="font-bold text-slate-700 text-base">تراز حساب‌ها (بر اساس واحد تسویه)</h3>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-right">
+        <thead class="bg-slate-50 text-slate-500 text-xs">
+          <tr>
+            <th class="p-4">نام</th>
+            <th class="p-4">سهم هزینه</th>
+            <th class="p-4">پرداختی</th>
+            <th class="p-4">تسویه ارسالی</th>
+            <th class="p-4">تسویه دریافتی</th>
+            <th class="p-4">وضعیت نهایی</th>
+          </tr>
+        </thead>
+        <tbody id="rep-balances" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const GROUP_ID = {{ group_id }};
+
+  async function loadReport() {
+    try {
+      const rep = await apiFetch(`/api/groups/${GROUP_ID}/report/`); document.getElementById('dash-group-title').textContent = `گزارش مالی: ${rep.group_name}`;
+      document.getElementById('dash-group-subtitle').textContent = rep.group_type === 'FAMILY'
+        ? 'نوع گروه: خانوادگی (تسویه بر اساس خانوار)' : 'نوع گروه: عادی (تسویه فردی)';
+
+      document.getElementById('rep-total').textContent = Number(rep.total_expenses).toLocaleString();
+      document.getElementById('rep-members-count').textContent = rep.members_detail.length;
+      document.getElementById('rep-tx-count').textContent = rep.suggested_settlements.length;
+
+      document.getElementById('rep-balances').innerHTML = rep.balances.map(b => {
+        const badge = b.balance > 0
+          ? `<span class="bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full text-xs font-bold">${b.balance.toLocaleString()} تومان طلبکار</span>`
+          : (b.balance < 0
+            ? `<span class="bg-red-100 text-red-700 px-2.5 py-1 rounded-full text-xs font-bold">${Math.abs(b.balance).toLocaleString()} تومان بدهکار</span>`
+            : `<span class="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full text-xs font-bold">تسویه</span>`);
+        return `<tr class="hover:bg-slate-50">
+          <td class="p-4 font-bold text-slate-800">${b.name}</td>
+          <td class="p-4">${Number(b.total_share).toLocaleString()}</td>
+          <td class="p-4">${Number(b.total_paid).toLocaleString()}</td>
+          <td class="p-4">${Number(b.settlements_sent).toLocaleString()}</td>
+          <td class="p-4">${Number(b.settlements_received).toLocaleString()}</td>
+          <td class="p-4">${badge}</td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('rep-suggestions').innerHTML = rep.suggested_settlements.length
+        ? rep.suggested_settlements.map(s => `
+            <div class="bg-white/15 backdrop-blur-sm px-4 py-2.5 rounded-xl flex items-center justify-between">
+              <span><strong>${s.from_name}</strong> باید به <strong>${s.to_name}</strong> پرداخت کند:</span>
+              <span class="font-extrabold text-amber-200">${Number(s.amount).toLocaleString()} تومان</span>
+            </div>
+          `).join('')
+        : '<p class="text-blue-100">همه حساب‌ها کاملاً تسویه هستند! 🎉</p>';
+    } catch (e) { showMsg(e.message, true); }
+  }
+
+  loadReport();
+</script>
+{% endblock %}

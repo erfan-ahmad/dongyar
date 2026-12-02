@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>دُنگ‌یار | سامانه مدیریت هزینه‌های گروهی</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+  <!-- کتابخانه تقویم شمسی -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@majidh1/jalalidatepicker/dist/jalalidatepicker.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@majidh1/jalalidatepicker/dist/jalalidatepicker.min.js"></script>
+  <style>
+    body { font-family: 'Vazirmatn', Tahoma, sans-serif; }
+    .nav-active { background-color: #eff6ff; color: #1d4ed8; font-weight: 700; border-right: 4px solid #2563eb; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- نوتیفیکیشن شناور -->
+  <div id="toast" class="fixed top-5 left-5 z-50 hidden px-5 py-3 rounded-xl shadow-lg text-sm font-medium transition-all"></div>
+
+  {% if not user.is_authenticated %}
+  <!-- صفحه ورود / ثبت‌نام -->
+  <div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-blue-50 to-indigo-100">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl p-8 border border-slate-100">
+      <div class="text-center mb-6">
+        <div class="w-14 h-14 bg-blue-600 text-white rounded-2xl flex items-center justify-center text-2xl font-bold mx-auto mb-3 shadow-md">دُ</div>
+        <h1 class="text-2xl font-extrabold text-slate-800">دُنگ‌یار</h1>
+        <p class="text-slate-500 text-sm mt-1">مدیریت دقیق و شفاف هزینه‌های سفر و گروه</p>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">نام کاربری</label>
+          <input id="reg-username" type="text" placeholder="مثلاً erfan" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">رمز عبور</label>
+          <input id="reg-password" type="password" placeholder="••••••••" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm" />
+        </div>
+        <button onclick="registerUser()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl transition shadow-sm">
+          ثبت‌نام سریع و ورود
+        </button>
+        <div class="text-center pt-2 border-t border-slate-100">
+          <span class="text-xs text-slate-500">قبلاً حساب ساخته‌اید؟</span>
+          <a href="/api-auth/login/?next=/" class="text-xs font-bold text-blue-600 hover:underline mr-1">ورود به حساب</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% else %}
+  <!-- ساختار اصلی داشبورد -->
+  <div class="flex flex-col md:flex-row min-h-screen">
+  {%endif%}
+
+    <!-- منوی کناری (Sidebar) -->
+    <aside class="w-full md:w-64 bg-white border-l border-slate-200 flex flex-col justify-between shadow-sm">
+      <div>
+        <div class="p-5 border-b border-slate-100 flex items-center gap-3">
+          <div class="w-10 h-10 bg-blue-600 text-white rounded-xl flex items-center justify-center font-bold text-lg shadow-sm">دُ</div>
+          <div>
+            <h1 class="font-extrabold text-slate-800 text-base">دُنگ‌یار</h1>
+            <p class="text-xs text-slate-400">پنل مدیریت مالی</p>
+          </div>
+        </div>
+
+        <!-- انتخابگر سریع گروه -->
+        <div class="p-4 border-b border-slate-100 bg-slate-50/70">
+          <label class="block text-[11px] font-bold text-slate-500 mb-1.5">گروه فعال:</label>
+          <select id="group-select" onchange="onGroupChange()" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            <option value="">-- انتخاب گروه --</option>
+          </select>
+        </div>
+
+        <!-- لینک‌های صفحات -->
+        <nav class="py-3 space-y-1 text-sm">
+          <button onclick="switchPage('groups')" id="nav-groups" class="w-full text-right px-5 py-3 text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition">
+            <span>📁</span><span>گروه‌ها و ساخت گروه</span>
+          </button>
+          <button onclick="switchPage('dashboard')" id="nav-dashboard" class="group-nav hidden w-full text-right px-5 py-3 text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition">
+            <span>📊</span><span>داشبورد و گزارش مالی</span>
+          </button>
+          <button onclick="switchPage('expenses')" id="nav-expenses" class="group-nav hidden w-full text-right px-5 py-3 text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition">
+            <span>🧾</span><span>هزینه‌ها</span>
+          </button>
+          <button onclick="switchPage('members')" id="nav-members" class="group-nav hidden w-full text-right px-5 py-3 text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition">
+            <span>👥</span><span>اعضا و خانوارها</span>
+          </button>
+          <button onclick="switchPage('settlements')" id="nav-settlements" class="group-nav hidden w-full text-right px-5 py-3 text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition">
+            <span>💸</span><span>تسویه حساب‌ها</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- اطلاعات کاربر و خروج -->
+      <div class="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/50">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs">
+            {{ user.username|slice:":1"|upper }}
+          </div>
+          <span class="text-xs font-bold text-slate-700">{{ user.username }}</span>
+        </div>
+<form method="post" action="/api-auth/logout/" class="m-0">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="/" />
+  <button type="submit" class="text-xs text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer">
+    خروج
+  </button>
+</form>      </div>
+    </aside>
+
+    <!-- محتوای اصلی صفحات -->
+    <main class="flex-1 p-5 md:p-8 overflow-y-auto">
+
+      <!-- ==================== صفحه ۱: گروه‌ها ==================== -->
+      <section id="page-groups" class="page-section max-w-4xl mx-auto">
+        <h2 class="text-xl font-extrabold text-slate-800 mb-6">مدیریت گروه‌ها</h2>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
+          <h3 class="font-bold text-slate-700 mb-4 text-base">ساخت گروه یا سفر جدید</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">نام گروه / سفر</label>
+              <input id="new-group-name" type="text" placeholder="مثلاً سفر شمال ۱۴۰۵" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">نوع گروه</label>
+              <select id="new-group-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <option value="NORMAL">عادی (فرد محور)</option>
+                <option value="FAMILY">خانوادگی (خانوار محور)</option>
+              </select>
+            </div>
+            <div class="flex items-end">
+              <button onclick="createGroup()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm transition shadow-sm">
+                + ایجاد گروه
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+          <h3 class="font-bold text-slate-700 mb-4 text-base">لیست گروه‌های شما</h3>
+          <div id="groups-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+        </div>
+      </section>
+
+      <!-- ==================== صفحه ۲: داشبورد و گزارش مالی ==================== -->
+      <section id="page-dashboard" class="page-section hidden max-w-5xl mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-800" id="dash-group-title">گزارش مالی گروه</h2>
+            <p class="text-xs text-slate-500 mt-1" id="dash-group-subtitle"></p>
+          </div>
+          <button onclick="loadReport()" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition">
+            🔄 به‌روزرسانی گزارش
+          </button>
+        </div>
+
+        <!-- کارت‌های KPI -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500 font-semibold">مجموع کل هزینه‌ها</p>
+            <p class="text-2xl font-extrabold text-blue-600 mt-2"><span id="rep-total">0</span> <span class="text-xs font-normal text-slate-400">تومان</span></p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500 font-semibold">تعداد اعضای گروه</p>
+            <p class="text-2xl font-extrabold text-slate-800 mt-2"><span id="rep-members-count">0</span> <span class="text-xs font-normal text-slate-400">نفر</span></p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500 font-semibold">تراکنش‌های لازم برای تسویه</p>
+            <p class="text-2xl font-extrabold text-emerald-600 mt-2"><span id="rep-tx-count">0</span> <span class="text-xs font-normal text-slate-400">تراکنش</span></p>
+          </div>
+        </div>
+
+        <!-- پیشنهاد تسویه -->
+        <div class="bg-gradient-to-l from-blue-600 to-indigo-600 text-white rounded-2xl p-6 mb-6 shadow-md">
+          <h3 class="font-bold text-base mb-3 flex items-center gap-2">✨ پیشنهاد تسویه با حداقل تعداد تراکنش</h3>
+          <div id="rep-suggestions" class="space-y-2 text-sm"></div>
+        </div>
+
+        <!-- جدول تراز حساب‌ها -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100">
+            <h3 class="font-bold text-slate-700 text-base">تراز حساب‌ها (بر اساس واحد تسویه)</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-slate-50 text-slate-500 text-xs">
+                <tr>
+                  <th class="p-4">نام</th>
+                  <th class="p-4">سهم هزینه</th>
+                  <th class="p-4">پرداختی</th>
+                  <th class="p-4">تسویه ارسالی</th>
+                  <th class="p-4">تسویه دریافتی</th>
+                  <th class="p-4">وضعیت نهایی</th>
+                </tr>
+              </thead>
+              <tbody id="rep-balances" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== صفحه ۳: هزینه‌ها ==================== -->
+      <section id="page-expenses" class="page-section hidden max-w-5xl mx-auto">
+        <h2 class="text-xl font-extrabold text-slate-800 mb-6">مدیریت هزینه‌ها</h2>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
+          <h3 class="font-bold text-slate-700 mb-4 text-base">ثبت هزینه جدید</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">عنوان خرید</label>
+              <input id="exp-title" type="text" placeholder="مثلاً ناهار، سوپرمارکت" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">مبلغ کل (تومان)</label>
+              <input id="exp-amount" type="number" min="1" placeholder="مثلاً 500000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">تاریخ خرید (شمسی)</label>
+              <input id="exp-date" data-jdp readonly type="text" placeholder="انتخاب تاریخ" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <label class="block text-xs font-semibold text-slate-500 mb-1">نوع هزینه</label>
+            <select id="exp-type" onchange="toggleBeneficiaries()" class="w-full md:w-1/2 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"></select>
+          </div>
+
+          <!-- انتخاب ذی‌نفعان با چک‌باکس (مناسب موبایل و دسکتاپ) -->
+          <div id="beneficiary-wrapper" class="hidden bg-blue-50/50 p-4 rounded-xl border border-blue-100 mb-4">
+            <label class="block text-xs font-bold text-blue-800 mb-2.5">ذی‌نفعان این هزینه را انتخاب کنید:</label>
+            <div id="exp-beneficiaries" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></div>
+          </div>
+
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-4">
+            <div class="flex justify-between items-center mb-2">
+              <label class="text-xs font-bold text-slate-600">پرداخت‌کنندگان (مجموع باید برابر مبلغ کل باشد)</label>
+              <button type="button" onclick="addPayerRow()" class="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1 rounded-lg font-semibold">+ افزودن پرداخت‌کننده</button>
+            </div>
+            <div id="payers-container" class="space-y-2"></div>
+          </div>
+
+          <button onclick="createExpense()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow-sm transition">
+            ثبت هزینه
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100">
+            <h3 class="font-bold text-slate-700 text-base">لیست هزینه‌های ثبت‌شده</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-slate-50 text-slate-500 text-xs">
+                <tr>
+                  <th class="p-4">عنوان</th>
+                  <th class="p-4">تاریخ</th>
+                  <th class="p-4">نوع</th>
+                  <th class="p-4">مبلغ (تومان)</th>
+                  <th class="p-4">عملیات</th>
+                </tr>
+              </thead>
+              <tbody id="expenses-list" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== صفحه ۴: اعضا و خانوارها ==================== -->
+      <section id="page-members" class="page-section hidden max-w-5xl mx-auto">
+        <h2 class="text-xl font-extrabold text-slate-800 mb-6">مدیریت اعضا و خانوارها</h2>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- کارت خانوارها (فقط در گروه خانوادگی) -->
+          <div id="household-card" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <h3 class="font-bold text-slate-700 mb-4 text-base">خانوارهای گروه</h3>
+            <div class="flex gap-2 mb-4">
+              <input id="new-household-name" type="text" placeholder="نام خانوار (مثلاً خانواده رضایی)" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              <button onclick="createHousehold()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 rounded-xl text-sm">افزودن</button>
+            </div>
+            <ul id="households-list" class="divide-y divide-slate-100 text-sm"></ul>
+          </div>
+
+          <!-- کارت افزودن عضو -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <h3 class="font-bold text-slate-700 mb-4 text-base">افزودن عضو جدید</h3>
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">نام عضو</label>
+                <input id="new-member-name" type="text" placeholder="مثلاً علی" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">تاریخ ورود به سفر (شمسی)</label>
+                <input id="new-member-date" data-jdp readonly type="text" placeholder="انتخاب تاریخ" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white cursor-pointer" />
+              </div>
+              <div id="member-household-wrapper" class="hidden">
+                <label class="block text-xs font-semibold text-slate-500 mb-1">انتخاب خانوار</label>
+                <select id="new-member-household" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"></select>
+              </div>
+              <button onclick="createMember()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm shadow-sm">
+                + ثبت عضو
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- لیست اعضا -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mt-6">
+          <h3 class="font-bold text-slate-700 mb-4 text-base">لیست اعضای فعلی و بازه‌های حضور</h3>
+          <div id="members-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
