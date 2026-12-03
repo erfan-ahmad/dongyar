@@ -15,7 +15,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
-  <div id="toast" class="fixed top-5 left-5 z-50 hidden px-5 py-3 rounded-xl shadow-lg text-sm font-bold"></div>
+  <div id="toast" class="hidden fixed bottom-5 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-bold leading-6 text-white"></div>
 
   {% if not user.is_authenticated %}
   <div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-blue-50 to-indigo-100">
@@ -142,19 +142,100 @@
     if (parts.length === 2) return parts.pop().split(';').shift();
   }
 
+  let toastTimer = null;
   function showMsg(text, isError = false) {
     const toast = document.getElementById('toast');
     toast.textContent = text;
-    toast.className = `fixed top-5 left-5 z-50 px-5 py-3 rounded-xl shadow-lg text-sm font-bold ${isError ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'}`;
+    toast.className = `fixed bottom-5 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-bold leading-6 text-white ${isError ? 'bg-red-600' : 'bg-emerald-600'}`;
     toast.classList.remove('hidden');
-    setTimeout(() => toast.classList.add('hidden'), 4000);
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.add('hidden'), 4500);
+  }
+
+  const FIELD_LABELS = {
+    title: 'عنوان',
+    amount: 'مبلغ',
+    purchase_date: 'تاریخ خرید',
+    expense_type: 'نوع هزینه',
+    payers: 'پرداخت‌کنندگان',
+    member: 'عضو',
+    household: 'خانوار',
+    name: 'نام',
+    group: 'گروه',
+    start_date: 'تاریخ شروع',
+    end_date: 'تاریخ پایان',
+    invite_code: 'کد دعوت',
+    username: 'نام کاربری',
+    password: 'رمز عبور',
+    from_member: 'پرداخت‌کننده',
+    to_member: 'دریافت‌کننده',
+    from_household: 'خانوار پرداخت‌کننده',
+    to_household: 'خانوار دریافت‌کننده',
+  };
+
+  function translateErrorText(msg) {
+    const text = String(msg || '');
+    if (text === 'This field may not be blank.' || text === 'This field may not be null.') return 'این فیلد نمی‌تواند خالی باشد.';
+    if (text === 'This field is required.') return 'پر کردن این فیلد الزامی است.';
+    if (text === 'A valid number is required.') return 'لطفاً یک عدد معتبر وارد کنید.';
+    if (text === 'A valid integer is required.') return 'لطفاً یک عدد صحیح وارد کنید.';
+    if (text === 'Not found.') return 'مورد درخواستی پیدا نشد.';
+    if (text.includes('Invalid pk') || text.includes('does not exist')) return 'گزینه انتخاب‌شده معتبر نیست یا هنوز عضوی ثبت نشده است.';
+    if (text.includes('Date has wrong format')) return 'فرمت تاریخ واردشده معتبر نیست.';
+    return text;
+  }
+
+  function extractErrorMessage(data, parentKey = null) {
+    if (!data) return 'خطایی در ارتباط با سرور رخ داد.';
+    if (typeof data === 'string') {
+      const translated = translateErrorText(data);
+      if (parentKey && parentKey !== 'detail' && parentKey !== 'non_field_errors') {
+        return `${FIELD_LABELS[parentKey] || parentKey}: ${translated}`;
+      }
+      return translated;
+    }
+    if (Array.isArray(data)) {
+      return [...new Set(data.map(item => extractErrorMessage(item, parentKey)))].join(' | ');
+    }
+    if (typeof data === 'object') {
+      if (data.detail) return translateErrorText(data.detail);
+      const msgs = Object.entries(data).map(([key, val]) => {
+        const nextKey = /^\d+$/.test(key) ? parentKey : key;
+        return extractErrorMessage(val, nextKey);
+      });
+      return [...new Set(msgs)].join(' | ');
+    }
+    return 'درخواست با خطا مواجه شد.';
   }
 
   async function apiFetch(url, options = {}) {
-    const headers = { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') || '' };
-    const res = await fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
-    const data = res.status === 204 ? null : await res.json().catch(() => null);
-    if (!res.ok) throw new Error(data ? (data.detail || JSON.stringify(data)) : 'خطای سرور');
+    let res;
+    try {
+      const headers = { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') || '' };
+      res = await fetch(url, {
+        credentials: 'same-origin',
+        ...options,
+        headers: { ...headers, ...(options.headers || {}) },
+      });
+    } catch (err) {
+      throw new Error('ارتباط با سرور برقرار نشد. اینترنت خود را بررسی کنید.');
+    }
+
+    if (res.status === 204) return null;
+
+    const contentType = res.headers.get('content-type') || '';
+    const data = contentType.includes('application/json') ? await res.json().catch(() => null) : null;
+
+    if (!res.ok) {
+      if (res.status >= 500) {
+        throw new Error('خطای داخلی سرور رخ داد. لطفاً دوباره تلاش کنید.');
+      }
+      if (res.status === 401 || res.status === 403) {
+        throw new Error(extractErrorMessage(data) || 'دسترسی غیرمجاز؛ لطفاً دوباره وارد شوید.');
+      }
+      throw new Error(extractErrorMessage(data));
+    }
+
     return data;
   }
 
