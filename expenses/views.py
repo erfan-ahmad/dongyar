@@ -110,6 +110,12 @@ class GroupViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'گروهی با این کد دعوت پیدا نشد.'}, status=status.HTTP_404_NOT_FOUND)
         group.allowed_users.add(request.user)
         return Response({'id': group.id, 'name': group.name}, status=status.HTTP_200_OK)
+    @action(detail=True, methods=['get'])
+    def report(self, request, pk=None):
+        """گزارش مالی، تراز اعضا/خانوارها و پیشنهاد تسویه"""
+        group = self.get_object()
+        data = calculate_group_report(group)
+        return Response(data, status=status.HTTP_200_OK)
 
 class HouseholdViewSet(viewsets.ModelViewSet):
     serializer_class = HouseholdSerializer
