@@ -114,9 +114,11 @@ class GroupViewSet(viewsets.ModelViewSet):
     def report(self, request, pk=None):
         """گزارش مالی، تراز اعضا/خانوارها و پیشنهاد تسویه"""
         group = self.get_object()
-        data = calculate_group_report(group)
+        try:
+            data = calculate_group_financial_report(group)
+        except FinancialCalculationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(data, status=status.HTTP_200_OK)
-
 class HouseholdViewSet(viewsets.ModelViewSet):
     serializer_class = HouseholdSerializer
     permission_classes = [IsAuthenticated]
